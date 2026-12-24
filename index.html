@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>БАБКА: ПОСЛЕДНИЙ МОРОЖЕНЩИК</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;600;800;900&display=swap');
+:root{--lime:#d8ff3e;--pink:#ff4d9d;--ink:#11121b;--panel:#1b1d2b}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10111a;color:#fff;font-family:Rubik,system-ui,sans-serif}
+body{background:radial-gradient(ellipse at 50% 30%,#303149 0%,#171824 55%,#0d0e15 100%)}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+#hud{position:fixed;inset:0;pointer-events:none;padding:18px;display:none}
+.brand{font-family:'Russo One',sans-serif;color:var(--lime);font-size:clamp(18px,3vw,30px);text-shadow:3px 3px #000;letter-spacing:1px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pill{background:#171925dd;border:1px solid #ffffff25;border-radius:12px;padding:8px 12px;font-weight:800;box-shadow:0 4px 0 #0006}
+#hp{color:#ff658d}#score{color:var(--lime)}#wave{color:#7ee7ff}
+#bossbar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:min(360px,55vw);display:none;text-align:center;font-weight:900;color:#ff6b9f;text-shadow:0 2px #000}
+.track{height:12px;background:#090a10;border:2px solid #fff5;border-radius:20px;overflow:hidden;margin-top:5px}.fill{height:100%;width:100%;background:linear-gradient(90deg,#ff367e,#ffb04d)}
+#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#11131ddd;border:1px solid #ffffff30;padding:9px 14px;border-radius:12px;color:#ddd;font-size:13px;text-align:center;max-width:90vw}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:18px;background:#090a12a8;backdrop-filter:blur(8px)}
+.panel{width:min(570px,94vw);padding:clamp(22px,5vw,42px);border:1px solid #ffffff30;border-radius:24px;background:linear-gradient(145deg,#27293b,#141520);box-shadow:0 25px 90px #000b;text-align:center}
+.kicker{color:var(--pink);font-weight:900;letter-spacing:3px;font-size:12px}
+h1{font-family:'Russo One',sans-serif;font-size:clamp(30px,7vw,62px);line-height:.98;margin:12px 0;color:var(--lime);text-shadow:4px 5px #000}
+.sub{color:#c7c8d4;line-height:1.55;margin:14px auto;max-width:440px}
+button{border:0;border-radius:13px;background:var(--lime);color:#171820;font:900 17px Rubik,sans-serif;padding:15px 25px;cursor:pointer;box-shadow:0 6px 0 #849d20;transition:.12s}
+button:hover{transform:translateY(-2px);filter:brightness(1.08)}button:active{transform:translateY(4px);box-shadow:0 2px 0 #849d20}
+.small{font-size:12px;color:#999bad;margin-top:17px}
+#end{display:none}
+@media(max-width:600px){#hint{font-size:11px;bottom:8px}.pill{padding:6px 9px;font-size:12px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="brand">БАБКА: ПОСЛЕДНИЙ МОРОЖЕНЩИК</div><div class="stats"><div class="pill" id="hp">❤ 100</div><div class="pill" id="score">★ 0</div><div class="pill" id="wave">ВОЛНА 1</div><div class="pill" id="ammo">🍦 12</div></div><div id="bossbar">ДИРЕКТОР ЖКХ<div class="track"><div class="fill" id="bossfill"></div></div></div><div id="hint">WASD — движение · МЫШЬ — прицел · ЛКМ — мороженое · ПРОБЕЛ — рывок</div></div>
+<div class="overlay" id="start"><div class="panel"><div class="kicker">АРКАДА • ХАОС • МОРОЖЕНОЕ</div><h1>БАБКА:<br>ПОСЛЕДНИЙ<br>МОРОЖЕНЩИК</h1><p class="sub">Двор захватили злобные утюги, а директор ЖКХ лично пришёл за твоей пенсией. Защити ларёк. Собирай пельмени. НЕ ДАЙ УТЮГУ ПОГЛАДИТЬ ТЕБЯ.</p><button id="play">НАЧАТЬ БЕЗУМИЕ</button><div class="small">WASD — ходить · мышь — целиться · ЛКМ — стрелять · ПРОБЕЛ — рывок</div></div></div>
+<div class="overlay" id="end"><div class="panel"><div class="kicker">РАБОТА ДВОРНИКА ЗАВЕРШЕНА</div><h1 id="endtitle">ТЫ ВЫЖИЛ?</h1><p class="sub" id="endtext">Двор запомнит этот день.</p><button id="again">ЕЩЁ ОДИН ЗАХОД</button><div class="small">Нажми и докажи, что бабушка — легенда.</div></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const keys={},mouse={x:W/2,y:H/2,down:false};let state='menu',last=0,player,enemies,shots,enemyShots,loot,particles,score,wave,spawnTimer,ammo,dashCd,shake,elapsed;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space')e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+canvas.addEventListener('pointerdown',()=>mouse.down=true);addEventListener('pointerup',()=>mouse.down=false);
+$('play').onclick=start;$('again').onclick=start;
+function start(){state='play';$('start').style.display='none';$('end').style.display='none';$('hud').style.display='block';player={x:W/2,y:H/2,r:17,hp:100,inv:0,face:0};enemies=[];shots=[];enemyShots=[];loot=[];particles=[];score=0;wave=1;spawnTimer=.5;ammo=12;dashCd=0;shake=0;elapsed=0;last=performance.now();requestAnimationFrame(loop)}
+function rand(a,b){return a+Math.random()*(b-a)}
+function burst(x,y,color,n=8){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(40,220);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.25,.7),max:.7,color,r:rand(2,5)})}}
+function spawn(){let a=rand(0,Math.PI*2),d=Math.max(W,H)*.65+60,x=player.x+Math.cos(a)*d,y=player.y+Math.sin(a)*d;let boss=wave%4===0&&enemies.every(e=>!e.boss);let type=boss?'boss':Math.random()<.45?'iron':'broom';enemies.push({x,y,r:boss?34:type==='iron'?20:15,hp:boss?24: type==='iron'?3:2,max:boss?24:type==='iron'?3:2,speed:boss?48:type==='iron'?65:90,boss,type,hit:0,shoot:rand(1,2)})}
+function shoot(){if(ammo<=0)return;ammo--;let a=Math.atan2(mouse.y-player.y,mouse.x-player.x);shots.push({x:player.x+Math.cos(a)*20,y:player.y+Math.sin(a)*20,vx:Math.cos(a)*560,vy:Math.sin(a)*560,life:1.1,r:6});burst(player.x+Math.cos(a)*20,player.y+Math.sin(a)*20,'#d9ff43',3)}
+let fireCd=0;
+function update(dt){
+elapsed+=dt;player.inv=Math.max(0,player.inv-dt);dashCd=Math.max(0,dashCd-dt);fireCd-=dt;shake=Math.max(0,shake-dt*24);
+let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;
+let speed=220;if((keys[' ']||keys.shift)&&dashCd<=0&&(dx||dy)){player.x+=dx/len*125;player.y+=dy/len*125;player.inv=.28;dashCd=1.1;burst(player.x,player.y,'#7ee7ff',12)}
+player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(22,Math.min(W-22,player.x));player.y=Math.max(22,Math.min(H-22,player.y));player.face=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+if(mouse.down&&fireCd<=0){shoot();fireCd=.19}
+spawnTimer-=dt;if(spawnTimer<=0){spawn();spawnTimer=Math.max(.35,1.15-wave*.055)}
+if(elapsed>wave*19){wave++;spawnTimer=.2}
+for(let e of enemies){let a=Math.atan2(player.y-e.y,player.x-e.x),dist=Math.hypot(player.x-e.x,player.y-e.y);e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt;e.hit=Math.max(0,e.hit-dt);e.shoot-=dt;if(e.boss&&e.shoot<=0&&dist<520){for(let k=-1;k<=1;k++){let q=a+k*.24;enemyShots.push({x:e.x,y:e.y,vx:Math.cos(q)*210,vy:Math.sin(q)*210,life:3})}e.shoot=1.35}
+if(dist<e.r+player.r&&player.inv<=0){player.hp-=e.boss?18:12;player.inv=.65;shake=8;burst(player.x,player.y,'#ff4e83',12)}
+}
+for(let s of shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;for(let e of enemies){if(e.hp>0&&Math.hypot(s.x-e.x,s.y-e.y)<e.r+s.r){e.hp--;e.hit=.12;s.life=0;burst(s.x,s.y,'#d9ff43',4);if(e.hp<=0){score+=e.boss?500: e.type==='iron'?80:50;burst(e.x,e.y,e.boss?'#ff4d9d':'#a9a9bb',e.boss?30:12);if(Math.random()<.42||e.boss)loot.push({x:e.x,y:e.y,r:9,type:Math.random()<.65?'dumpling':'ice'});if(e.boss){$('bossbar').style.display='none'}}break}}}
+for(let s of enemyShots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(Math.hypot(s.x-player.x,s.y-player.y)<player.r+6&&player.inv<=0){player.hp-=9;player.inv=.45;s.life=0;shake=5}}
+for(let l of loot){if(Math.hypot(l.x-player.x,l.y-player.y)<l.r+player.r+5){l.got=true;if(l.type==='dumpling'){score+=25;player.hp=Math.min(100,player.hp+8)}else ammo=Math.min(24,ammo+5);burst(l.x,l.y,l.type==='ice'?'#75eaff':'#ffc45c',8)}}
+for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.08,dt);p.vy*=Math.pow(.08,dt);p.life-=dt}
+enemies=enemies.filter(e=>e.hp>0);shots=shots.filter(s=>s.life>0&&s.x>-50&&s.x<W+50&&s.y>-50&&s.y<H+50);enemyShots=enemyShots.filter(s=>s.life>0);loot=loot.filter(l=>!l.got);particles=particles.filter(p=>p.life>0);
+let boss=enemies.find(e=>e.boss);$('bossbar').style.display=boss?'block':'none';if(boss)$('bossfill').style.width=(boss.hp/boss.max*100)+'%';
+$('hp').textContent='❤ '+Math.max(0,Math.ceil(player.hp));$('score').textContent='★ '+score;$('wave').textContent='ВОЛНА '+wave;$('ammo').textContent='🍦 '+ammo;
+if(player.hp<=0)finish(false);
+}
+function draw(){
+ctx.save();if(shake)ctx.translate(rand(-shake,shake),rand(-shake,shake));
+ctx.fillStyle='#171925';ctx.fillRect(0,0,W,H);
+let grid=48;ctx.strokeStyle='#ffffff0a';ctx.lineWidth=1;for(let x=0;x<W;x+=grid){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=grid){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+for(let i=0;i<8;i++){let x=(i*173+80)%W,y=(i*97+65)%H;ctx.fillStyle='#ffffff08';ctx.fillRect(x,y,42,24);ctx.fillStyle='#ffffff12';ctx.font='10px Rubik';ctx.fillText('ДВОР №'+(i+1),x+3,y+15)}
+for(let l of loot){ctx.fillStyle=l.type==='ice'?'#74eaff':'#ffc45c';ctx.beginPath();ctx.arc(l.x,l.y,l.r+Math.sin(elapsed*8)*2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#15151d';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(l.type==='ice'?'🍦':'🥟',l.x,l.y+4)}
+for(let s of shots){ctx.fillStyle='#d9ff43';ctx.shadowColor='#d9ff43';ctx.shadowBlur=14;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();ctx.shadowBlur=0}
+for(let s of enemyShots){ctx.fillStyle='#ff568c';ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill()}
+for(let e of enemies){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(player.y-e.y,player.x-e.x));ctx.fillStyle=e.hit?'#fff':e.boss?'#a73b79':e.type==='iron'?'#9aa0b1':'#b8a77c';ctx.strokeStyle='#090a10';ctx.lineWidth=4;ctx.beginPath();ctx.roundRect(-e.r,-e.r,e.r*2,e.r*2, e.boss?12:6);ctx.fill();ctx.stroke();ctx.fillStyle='#171820';ctx.fillRect(-e.r*.5,-5,e.r,10);ctx.fillStyle='#ff4e83';ctx.fillRect(e.r*.05,-4,e.r*.25,3);ctx.fillStyle='#fff';ctx.font='bold '+(e.boss?20:14)+'px sans-serif';ctx.textAlign='center';ctx.fillText(e.boss?'👔':e.type==='iron'?'♨':'🧹',0,5);if(e.hp<e.max){ctx.fillStyle='#080910';ctx.fillRect(-e.r,-e.r-10,e.r*2,4);ctx.fillStyle='#ff4e83';ctx.fillRect(-e.r,-e.r-10,e.r*2*e.hp/e.max,4)}ctx.restore()}
+for(let p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}ctx.globalAlpha=1;
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.face);if(player.inv>0&&Math.floor(elapsed*18)%2===0)ctx.globalAlpha=.4;ctx.fillStyle='#f0c9a0';ctx.strokeStyle='#111';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,player.r,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#eee6d4';ctx.beginPath();ctx.arc(-2,-4,18,Math.PI,0);ctx.fill();ctx.stroke();ctx.fillStyle='#25232a';ctx.fillRect(3,-5,18,10);ctx.fillStyle='#ff4d9d';ctx.fillRect(12,-3,10,6);ctx.fillStyle='#fff';ctx.font='17px sans-serif';ctx.fillText('👵',-10,6);ctx.restore();
+ctx.restore();
+}
+function finish(win){if(state!=='play')return;state='end';$('hud').style.display='none';$('end').style.display='grid';$('endtitle').textContent=win?'ДВОР СПАСЁН':'БАБУШКА УСТАЛА';$('endtext').textContent='Счёт: '+score+'. Волна: '+wave+'. '+(win?'Директор ЖКХ уволен, мороженое бесплатно!':'Утюги захватили ларёк. Но легенды не сдаются.') }
+function loop(t){if(state!=='play')return;let dt=Math.min((t-last)/1000,.033);last=t;update(dt);draw();if(state==='play')requestAnimationFrame(loop)}
+draw();
+})();
+</script>
+</body></html>
