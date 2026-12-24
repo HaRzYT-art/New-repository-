@@ -47,8 +47,8 @@ function draw(){g.save();if(shake)g.translate((Math.random()-.5)*shake,(Math.ran
 room.props.forEach(p=>furniture(...p));doors.forEach(d=>{box(d.x-13,d.y-28,26,56,'#493039');box(d.x-9,d.y-24,18,48,'#a66b48');box(d.x+4,d.y,3,3,'#f2d47e')});
 items.forEach(it=>{if(!it.taken&&!it.carried){let id=it.type==='key'?11:it.type==='note'?12:it.type==='album'?15:11;sprite(id,it.x-8,it.y-8,1);if(Math.sin(elapsed*4+it.x)>.7)box(it.x-2,it.y-17,4,4,'#fff1c1')}});
 hides.forEach(h=>{g.strokeStyle='#ffffff40';g.setLineDash([3,3]);g.beginPath();g.arc(h.x,h.y,22,0,Math.PI*2);g.stroke();g.setLineDash([])});
-if(!hidden){sprite(224+Math.floor(kid.anim)%2,kid.x-16,kid.y-16,2);if(kid.inv>0&&Math.floor(elapsed*15)%2===0)box(kid.x-12,kid.y-27,24,3,'#fff')}
-sprite(208+Math.floor(granny.anim/8)%2,granny.x-16,granny.y-16,2);granny.anim++;
+if(!hidden){sprite(14+Math.floor(kid.anim)%2*16,kid.x-16,kid.y-16,2);if(kid.inv>0&&Math.floor(elapsed*15)%2===0)box(kid.x-12,kid.y-27,24,3,'#fff')}
+sprite(13+Math.floor(granny.anim/8)%2*16,granny.x-16,granny.y-16,2);granny.anim++;
 if(granny.mode==='chase'){g.strokeStyle='#e85d55';g.lineWidth=2;g.beginPath();g.arc(granny.x,granny.y,27+Math.sin(elapsed*8)*3,0,Math.PI*2);g.stroke();g.fillStyle='#e85d55';g.font='10px monospace';g.fillText('БАБУШКА ТЕБЯ ВИДИТ!',250,20)}
 if(hidden){box(kid.x-30,kid.y-42,60,13,'#211b2d');g.fillStyle='#fff';g.font='8px monospace';g.fillText('СПРЯТАЛСЯ',kid.x-25,kid.y-33)}
 for(let i=0;i<18;i++){let x=(i*83+elapsed*9)%640,y=(i*47+Math.sin(elapsed+i)*7)%400;box(x,y,2,2,'#fff4c022')}
