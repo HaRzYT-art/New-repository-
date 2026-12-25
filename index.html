@@ -176,11 +176,12 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
  const seenScenes=new Set();
  let gRoom=0,gx=500,gy=155,routeTimer=0,sceneLock=false,doorCooldown=0,footstep=0,flash=0;
  let chapter=0,memories=0,ending=false;
+ let hideEntering=false,hideAnim=0,hideFrom={x:0,y:0},hideSpot=null,hideWait=0,catchLock=false;
  const scene=document.createElement('div');
  scene.id='storyScene';
  scene.style.cssText='position:absolute;inset:0;z-index:30;background:rgba(8,7,14,.94);display:none;align-items:center;justify-content:center;padding:24px;color:#fff;font-family:monospace;text-align:center';
  scene.innerHTML='<div style="max-width:560px;border:2px solid #bd7770;background:#211a2a;padding:24px;box-shadow:0 0 45px #000"><div id="sceneTag" style="color:#e8b88b;letter-spacing:3px;font-size:11px">ВОСПОМИНАНИЕ</div><div id="sceneArt" style="font-size:52px;margin:18px">🏠</div><h2 id="sceneTitle" style="color:#ffdca5"></h2><p id="sceneText" style="line-height:1.7;min-height:70px"></p><button id="sceneNext" class="btn">ДАЛЬШЕ ▶</button></div>';
- const animStyle=document.createElement('style');animStyle.textContent='@keyframes sceneIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes memoryFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}#storyScene>div{animation:sceneIn .38s ease-out}#sceneArt{animation:memoryFloat 2.4s ease-in-out infinite;text-shadow:0 0 22px #e8b88b66}#sceneNext{transition:transform .15s,filter .15s}#sceneNext:hover{transform:translateY(-2px);filter:brightness(1.2)}';document.head.appendChild(animStyle);
+ const animStyle=document.createElement('style');animStyle.textContent='@keyframes sceneIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes memoryFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}#storyScene>div{animation:sceneIn .38s ease-out}#sceneArt{animation:memoryFloat 2.4s ease-in-out infinite;text-shadow:0 0 22px #e8b88b66}#sceneNext{transition:transform .15s,filter .15s}#sceneNext:hover{transform:translateY(-2px);filter:brightness(1.2)}';animStyle.textContent+=' #storyScene{backdrop-filter:blur(9px);background:radial-gradient(ellipse at 50% 35%,rgba(83,49,65,.92),rgba(7,8,17,.97))!important}#storyScene>div{position:relative;overflow:hidden;border:1px solid #d5a477!important;border-radius:18px;background:linear-gradient(145deg,#302333 0%,#1b1828 62%,#111522 100%)!important;padding:clamp(22px,4vw,38px)!important;box-shadow:0 24px 80px #000b,0 0 0 5px #ffffff08,inset 0 1px #fff3!important}#storyScene>div:before{content:"";position:absolute;inset:8px;border:1px solid #e8b88b33;border-radius:12px;pointer-events:none}#sceneTag{display:inline-block;padding:7px 12px;border:1px solid #e8b88b55;border-radius:99px;background:#e8b88b12;font-size:10px!important;letter-spacing:3px;text-transform:uppercase}#sceneArt{display:grid;place-items:center;width:92px;height:92px;margin:22px auto!important;border-radius:24px;background:linear-gradient(145deg,#e8b88b22,#bd777011);border:1px solid #e8b88b44;box-shadow:0 12px 35px #0005;font-size:48px!important}#sceneTitle{font-size:clamp(22px,4vw,30px);letter-spacing:2px;text-transform:uppercase;margin:8px 0 12px;text-shadow:0 3px 20px #0008}#sceneText{max-width:440px;margin:0 auto 22px;color:#e5d8d0;font-size:14px;line-height:1.9!important}#sceneNext{min-width:190px;border:1px solid #f1c99a;background:linear-gradient(180deg,#e8b88b,#bd7770);color:#241b24;border-radius:999px;padding:13px 22px;font-weight:900;letter-spacing:1.5px;box-shadow:0 8px 24px #0005}';document.head.appendChild(animStyle);
  const gameWrap=$('game').parentElement; if(getComputedStyle(gameWrap).position==='static')gameWrap.style.position='relative';gameWrap.appendChild(scene);
  let sceneQueue=[],sceneIndex=0,afterScene=null;
  function playScene(tag,steps,done){
@@ -234,11 +235,24 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
    const sk=roomScenes[n];if(sk&&!seenScenes.has(sk)){seenScenes.add(sk);playScene('ГЛАВА '+(n+1)+' · '+room.name,scenes[sk]);}
  };
  function nearestDoor(){let best=null,dist=1e9;for(const d of doors){const z=Math.hypot(kid.x-d.x,kid.y-d.y);if(z<dist){dist=z;best=d;}}return dist<50?best:null;}
+ function catchPlayer(reason){
+   if(catchLock||state!=='play')return;catchLock=true;hidden=false;hideEntering=false;hideSpot=null;hide=null;
+   hearts--;kid.inv=1.6;shake=10;kid.x=room.spawn[0];kid.y=room.spawn[1];granny.mode='patrol';granny.alert=0;
+   $('hp').textContent=hearts;
+   if(hearts<=0){state='end';$('overlay').classList.remove('hidden');$('card').innerHTML='<h1>ПОЙМАН!</h1><p>'+reason+'</p><button class="btn" onclick="location.reload()">ПОВТОРИТЬ</button>';}
+   else baseToast(reason+' Сердце потеряно.',1900);
+   setTimeout(()=>{catchLock=false;},500);
+ }
  function customInteract(){
    if(state!=='play'||sceneLock)return;
    if(hidden){hidden=false;hide=null;baseToast('Ты выбрался из укрытия. Тихо…',1400);return;}
    const h=nearest(hides,kid.x,kid.y);
-   if(h){hidden=true;hide=h;kid.x=h.x;kid.y=h.y;noise=0;baseToast('Ты спрятался: '+h.label,1500);return;}
+   if(h){
+     const close=gRoom===roomId&&Math.hypot(kid.x-gx,kid.y-gy)<92;
+     if(close){catchPlayer('Бабушка заметила, как ты нырнул в укрытие!');return;}
+     hidden=true;hide=h;hideSpot={x:h.x,y:h.y};hideFrom={x:kid.x,y:kid.y};hideEntering=true;hideAnim=0;hideWait=0;noise=0;
+     baseToast('Ты быстро забираешься в укрытие…',1200);return;
+   }
    const available=items.filter(o=>!o.taken&&!o.carried);
    let it=null,dist=1e9;for(const o of available){const z=Math.hypot(kid.x-o.x,kid.y-o.y);if(z<dist){dist=z;it=o;}}
    if(it&&dist<48){
@@ -275,25 +289,32 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
    kid.inv=Math.max(0,kid.inv-dt);granny.stun=Math.max(0,granny.stun-dt);doorCooldown=Math.max(0,doorCooldown-dt);
    let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;
    const running=!!keys.shift&&kid.stamina>0,speed=running?145:88;
-   if(!hidden){kid.vx=dx/len*speed;kid.vy=dy/len*speed;kid.x+=kid.vx*dt;kid.y+=kid.vy*dt;if(dx)kid.dir=Math.sign(dx);if(dx||dy){kid.anim+=dt*(running?15:9);footstep+=dt;if(footstep>.28){footstep=0;noise=Math.min(1,noise+(running?.15:.04));}}else noise=Math.max(0,noise-dt*.17);}else{kid.vx=kid.vy=0;noise=0;}
+   if(hideEntering){hideAnim=Math.min(1,hideAnim+dt/0.46);const t=hideAnim*hideAnim*(3-2*hideAnim);kid.x=hideFrom.x+(hideSpot.x-hideFrom.x)*t;kid.y=hideFrom.y+(hideSpot.y-hideFrom.y)*t;kid.anim+=dt*16;if(hideAnim>=1)hideEntering=false;}else if(!hidden){kid.vx=dx/len*speed;kid.vy=dy/len*speed;kid.x+=kid.vx*dt;kid.y+=kid.vy*dt;if(dx)kid.dir=Math.sign(dx);if(dx||dy){kid.anim+=dt*(running?15:9);footstep+=dt;if(footstep>.28){footstep=0;noise=Math.min(1,noise+(running?.15:.04));}}else noise=Math.max(0,noise-dt*.17);}else{kid.vx=kid.vy=0;noise=0;}
    kid.x=Math.max(38,Math.min(602,kid.x));kid.y=Math.max(48,Math.min(350,kid.y));
    // Stamina remains a movement aid only; no weight or collection penalty.
    kid.stamina=Math.max(0,Math.min(100,kid.stamina+(running&&(dx||dy)?-dt*26:dt*21)));
    const same=gRoom===roomId;
    if(same){
      granny.x=gx;granny.y=gy;
-     let dd=Math.hypot(kid.x-gx,kid.y-gy),visible=!hidden&&dd<195&&((kid.x-gx)*granny.dir>-dd*.2);
+     let dd=Math.hypot((hideSpot?hideSpot.x:kid.x)-gx,(hideSpot?hideSpot.y:kid.y)-gy);
+     let visible=!hidden&&dd<195&&((kid.x-gx)*granny.dir>-dd*.2);
      if(visible){granny.alert+=dt*(noise>.35?1.7:1);if(granny.alert>1.1){granny.mode='chase';granny.target={x:kid.x,y:kid.y};}}
      else granny.alert=Math.max(0,granny.alert-dt*.25);
      if(!granny.stun){
        let target=null;
-       if(granny.mode==='chase'){target={x:kid.x,y:kid.y};if(dd>270&&!visible){granny.mode='search';granny.target={x:kid.x,y:kid.y};}}
+       if(hidden){
+         hideWait+=dt;target=hideSpot||{x:kid.x,y:kid.y};
+         granny.mode='search';
+         if(dd<34){catchPlayer('Бабушка подошла к укрытию и нашла тебя!');}
+         // She stays by the hiding place instead of resuming her patrol.
+         if(dd<42){granny.target=null;target=null;}
+       }else if(granny.mode==='chase'){target={x:kid.x,y:kid.y};if(dd>270&&!visible){granny.mode='search';granny.target={x:kid.x,y:kid.y};}}
        else if(granny.mode==='investigate'||granny.mode==='search'){target=granny.target;if(!target||Math.hypot(target.x-gx,target.y-gy)<14){granny.mode='patrol';granny.target=null;}}
-       if(granny.mode==='patrol'){granny.patrol+=dt;if(granny.patrol>3){granny.patrol=0;granny.target={x:75+Math.random()*490,y:70+Math.random()*270};}target=granny.target;}
-       if(target){const a=Math.atan2(target.y-gy,target.x-gx),v=granny.mode==='chase'?102:43;gx+=Math.cos(a)*v*dt;gy+=Math.sin(a)*v*dt;if(Math.abs(Math.cos(a))>.1)granny.dir=Math.sign(Math.cos(a));}
+       if(!hidden&&granny.mode==='patrol'){granny.patrol+=dt;if(granny.patrol>3){granny.patrol=0;granny.target={x:75+Math.random()*490,y:70+Math.random()*270};}target=granny.target;}
+       if(target){const a=Math.atan2(target.y-gy,target.x-gx),v=granny.mode==='chase'?102:granny.mode==='search'&&hidden?66:43;gx+=Math.cos(a)*v*dt;gy+=Math.sin(a)*v*dt;if(Math.abs(Math.cos(a))>.1)granny.dir=Math.sign(Math.cos(a));}
      }
      granny.x=gx;granny.y=gy;
-     if(dd<25&&!hidden&&kid.inv<=0){hearts--;kid.inv=1.6;shake=8;kid.x=room.spawn[0];kid.y=room.spawn[1];granny.mode='patrol';granny.alert=0;$('hp').textContent=hearts;if(hearts<=0){state='end';$('overlay').classList.remove('hidden');$('card').innerHTML='<h1>ПОЙМАН!</h1><p>Ты потерял попытку, но история ещё не закончена.</p><button class="btn" onclick="location.reload()">ПОВТОРИТЬ</button>';}else baseToast('Бабушка догнала тебя! Сердце потеряно.',1600);}
+     if(dd<25&&!hidden&&kid.inv<=0){catchPlayer('Бабушка догнала тебя!');}
    }else{
      granny.x=-1000;granny.y=-1000;
      const p=path(gRoom,roomId);
@@ -308,6 +329,15 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
  window.update=update;
  window.draw=function(){
    baseDraw();
+   if(hideEntering&&state==='play'){
+     const t=hideAnim*hideAnim*(3-2*hideAnim),x=hideFrom.x+(hideSpot.x-hideFrom.x)*t,y=hideFrom.y+(hideSpot.y-hideFrom.y)*t;
+     g.save();g.translate(x,y);g.scale(1-.42*t,1-.42*t);g.globalAlpha=1-.28*t;
+     sprite(14+Math.floor(kid.anim)%2*16,-16,-16,2);g.restore();
+     g.fillStyle='#f6d69a';g.font='10px monospace';g.fillText('ЗАБИРАЕШЬСЯ В УКРЫТИЕ…',x-78,y-34);
+   }
+   if(gRoom===roomId&&hidden&&hideSpot&&state==='play'){
+     g.strokeStyle='#e8b88b';g.lineWidth=2;g.beginPath();g.arc(hideSpot.x,hideSpot.y,25+Math.sin(elapsed*5)*2,0,Math.PI*2);g.stroke();
+   }
    if(gRoom!==roomId&&state==='play'){
      g.fillStyle='#211a2add';g.fillRect(195,370,250,18);g.fillStyle='#ffdca5';g.font='9px monospace';g.fillText('ШАГИ БАБУШКИ · '+rooms[gRoom].name,205,382);
    }
