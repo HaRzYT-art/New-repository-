@@ -183,32 +183,58 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
  scene.innerHTML='<div style="max-width:560px;border:2px solid #bd7770;background:#211a2a;padding:24px;box-shadow:0 0 45px #000"><div id="sceneTag" style="color:#e8b88b;letter-spacing:3px;font-size:11px">ВОСПОМИНАНИЕ</div><div id="sceneArt" style="font-size:52px;margin:18px">🏠</div><h2 id="sceneTitle" style="color:#ffdca5"></h2><p id="sceneText" style="line-height:1.7;min-height:70px"></p><button id="sceneNext" class="btn">ДАЛЬШЕ ▶</button></div>';
  const animStyle=document.createElement('style');animStyle.textContent='@keyframes sceneIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes memoryFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}#storyScene>div{animation:sceneIn .38s ease-out}#sceneArt{animation:memoryFloat 2.4s ease-in-out infinite;text-shadow:0 0 22px #e8b88b66}#sceneNext{transition:transform .15s,filter .15s}#sceneNext:hover{transform:translateY(-2px);filter:brightness(1.2)}';animStyle.textContent+=' #storyScene{backdrop-filter:blur(9px);background:radial-gradient(ellipse at 50% 35%,rgba(83,49,65,.92),rgba(7,8,17,.97))!important}#storyScene>div{position:relative;overflow:hidden;border:1px solid #d5a477!important;border-radius:18px;background:linear-gradient(145deg,#302333 0%,#1b1828 62%,#111522 100%)!important;padding:clamp(22px,4vw,38px)!important;box-shadow:0 24px 80px #000b,0 0 0 5px #ffffff08,inset 0 1px #fff3!important}#storyScene>div:before{content:"";position:absolute;inset:8px;border:1px solid #e8b88b33;border-radius:12px;pointer-events:none}#sceneTag{display:inline-block;padding:7px 12px;border:1px solid #e8b88b55;border-radius:99px;background:#e8b88b12;font-size:10px!important;letter-spacing:3px;text-transform:uppercase}#sceneArt{display:grid;place-items:center;width:92px;height:92px;margin:22px auto!important;border-radius:24px;background:linear-gradient(145deg,#e8b88b22,#bd777011);border:1px solid #e8b88b44;box-shadow:0 12px 35px #0005;font-size:48px!important}#sceneTitle{font-size:clamp(22px,4vw,30px);letter-spacing:2px;text-transform:uppercase;margin:8px 0 12px;text-shadow:0 3px 20px #0008}#sceneText{max-width:440px;margin:0 auto 22px;color:#e5d8d0;font-size:14px;line-height:1.9!important}#sceneNext{min-width:190px;border:1px solid #f1c99a;background:linear-gradient(180deg,#e8b88b,#bd7770);color:#241b24;border-radius:999px;padding:13px 22px;font-weight:900;letter-spacing:1.5px;box-shadow:0 8px 24px #0005}';document.head.appendChild(animStyle);
  const gameWrap=$('game').parentElement; if(getComputedStyle(gameWrap).position==='static')gameWrap.style.position='relative';gameWrap.appendChild(scene);
- let sceneQueue=[],sceneIndex=0,afterScene=null;
+ let sceneQueue=[],sceneIndex=0,afterScene=null,sceneTimer=null;
+ function finishScene(){
+   clearTimeout(sceneTimer);sceneTimer=null;
+   scene.style.display='none';sceneLock=false;
+   const f=afterScene;afterScene=null;if(f)f();
+ }
+ function advanceScene(){
+   if(!sceneLock)return;
+   clearTimeout(sceneTimer);sceneTimer=null;
+   sceneIndex++;
+   if(sceneIndex>=sceneQueue.length){finishScene();return;}
+   showSceneStep();
+ }
  function playScene(tag,steps,done){
    if(sceneLock)return;
    sceneLock=true;sceneQueue=steps;sceneIndex=0;afterScene=done||null;
    $('sceneTag').textContent=tag;scene.style.display='flex';showSceneStep();
  }
  function showSceneStep(){
+   clearTimeout(sceneTimer);
    const q=sceneQueue[sceneIndex];$('sceneArt').textContent=q[0];$('sceneTitle').textContent=q[1];$('sceneText').textContent=q[2];
    $('sceneNext').textContent=sceneIndex===sceneQueue.length-1?'ПРОДОЛЖИТЬ':'ДАЛЬШЕ ▶';
+   sceneTimer=setTimeout(advanceScene,6000);
  }
- $('sceneNext').onclick=()=>{
-   sceneIndex++;
-   if(sceneIndex>=sceneQueue.length){scene.style.display='none';sceneLock=false;const f=afterScene;afterScene=null;if(f)f();}
-   else showSceneStep();
- };
+ $('sceneNext').onclick=advanceScene;
  const scenes={
-  intro:[['🍽️','УЖИН','Ты просыпаешься за кухонным столом. За окном уже темно. Тарелка почти полная.'],['🚪','ЗА ДВЕРЬЮ','Из коридора доносится скрип половиц. «Опять не доел?..»'],['📻','СТАРАЯ ЗАПИСЬ','На холодильнике приколота записка: «Если снова поссоримся — поговорим после ужина». Почерк мамы.']],
-  hall:[['🖼️','ФОТОГРАФИИ','На снимках бабушка молодая. На одном фото она прячет тарелку каши за спиной.'],['👣','ШАГИ','Где-то впереди медленно скрипит половица. Она уже не просто зовёт — она ищет.']],
-  living:[['📺','ПОМЕХИ','Телевизор включается сам. На экране — семейная видеозапись. Бабушка смеётся, пока маленький ты строишь башню из кубиков.'],['💬','НЕЗАКОНЧЕННЫЙ РАЗГОВОР','На обратной стороне кассеты написано: «Он думает, что я сержусь. Я просто не умею просить остаться».']],
-  bedroom:[['📖','АЛЬБОМ','В альбоме — бабушка в детстве. Перед ней такая же тарелка. Подпись: «Я тоже не могла доесть».'],['🧵','ТАЙНА','Между страницами спрятано письмо: «Не заставляй его. Просто посиди рядом».']],
-  balcony:[['🌙','ТИШИНА','На балконе бабушка смотрит на огни домов. Впервые за весь вечер она не зовёт тебя к столу.'],['❤️','ПРАВДА','«Я боялась, что ты вырастешь и перестанешь приходить. А вместо этого всё время ругалась из-за ерунды».'],['🍵','ВМЕСТЕ','Ты садишься рядом. Ужин давно остыл. Но разговор только начинается.']]
+  intro:[
+   ['🍽️','ПОСЛЕДНИЙ УЖИН','Ты приходишь к бабушке после школы. На кухне накрыт стол, но есть совсем не хочется. Ты обещал маме, что пробудешь здесь только до вечера.'],
+   ['📱','НЕОТПРАВЛЕННОЕ СООБЩЕНИЕ','Телефон вибрирует: «Не забудь нормально поужинать у бабушки». Ты начинаешь печатать ответ, но из коридора доносится медленный скрип.'],
+   ['🚪','ОНА УЖЕ ИДЁТ','«Опять оставил всё на тарелке?» — голос звучит совсем рядом. Дверь кухни тихо приоткрывается. Нужно найти выход и понять, почему бабушка сегодня такая странная.']
+  ],
+  act1:[
+   ['🖼️','ДОМ, КОТОРЫЙ ПОМНИТ','Старые фотографии и записки складываются в странную картину. На каждом снимке — один и тот же семейный ужин, но тебя на некоторых фотографиях будто намеренно вырезали.'],
+   ['📼','ЗАПИСЬ ИЗ ПРОШЛОГО','Ты находишь кассету с подписью «Лето, когда всё изменилось». На записи бабушка смеётся вместе с мамой. Затем видео обрывается на фразе: «Только не говори ему, что случилось в тот вечер».'],
+   ['👣','КТО-ТО НЕ ХОЧЕТ ВСПОМИНАТЬ','В коридоре раздаются шаги. Бабушка больше не просто охраняет ужин — она будто пытается не дать тебе добраться до определённой комнаты.']
+  ],
+  act2:[
+   ['🧸','ДЕТСКАЯ КОМНАТА','Под кроватью лежит старая игрушка. Ты узнаёшь её: она пропала много лет назад, после того самого семейного вечера. На бирке аккуратно написано твоё имя.'],
+   ['✉️','ПИСЬМО МАМЫ','В ящике спрятано письмо. Мама пишет, что бабушка не умеет говорить о страхе и одиночестве. После ухода близких она цепляется за привычные мелочи — даже за семейный ужин.'],
+   ['🕰️','ТОТ САМЫЙ ВЕЧЕР','Воспоминания начинают совпадать. Ты понимаешь: бабушка не забыла прошлое. Она каждый раз пытается повторить вечер, когда вся семья ещё собиралась за одним столом.']
+  ],
+  act3:[
+   ['🌙','ЗА ПОСЛЕДНЕЙ ДВЕРЬЮ','На балконе тихо. Внизу продолжается обычная жизнь, а здесь время будто остановилось. Бабушка стоит спиной к тебе и держит старую фотографию.'],
+   ['❤️','ЧЕГО ОНА БОЯЛАСЬ','«Я думала, если буду звать тебя к столу, ты задержишься ещё хоть на минуту». Её голос впервые звучит не сердито, а растерянно.'],
+   ['🍵','ТЕПЕРЬ ТВОЯ ОЧЕРЕДЬ','Ты можешь уйти. Но теперь знаешь, что за всеми странностями скрывалась история, которую никто не решался рассказать. Осталось собрать последние воспоминания и вернуться к разговору.']
+  ]
  };
- const roomScenes={1:'hall',2:'living',3:'bedroom',4:'balcony'};
+ const milestoneScenes={3:['ГЛАВА II · СЛЕДЫ ПРОШЛОГО','act1'],6:['ГЛАВА III · ТОТ САМЫЙ ВЕЧЕР','act2'],8:['ГЛАВА IV · ПОСЛЕДНИЙ РАЗГОВОР','act3']};
+ const shownMilestones=new Set();
  const baseStart=window.start;
  window.start=function(){
-   memories=0;taken.clear();gRoom=0;gx=rooms[0].grand[0];gy=rooms[0].grand[1];chapter=0;ending=false;
+   memories=0;taken.clear();shownMilestones.clear();gRoom=0;gx=rooms[0].grand[0];gy=rooms[0].grand[1];chapter=0;ending=false;
    baseStart();
    // No carrying-weight or inventory-capacity penalties.
    kid.stamina=100;
@@ -232,7 +258,6 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
    extras.forEach((v,i)=>{const id='story-'+n+'-'+i;if(!taken.has(id)&&!items.some(o=>o.id===id))items.push({type:'note',x:v[0],y:v[1],text:v[2],id,taken:false,carried:false});});
    items=items.filter(o=>!taken.has(o.id));
    $('items').textContent='ВОСПОМИНАНИЯ '+memories+'/10';
-   const sk=roomScenes[n];if(sk&&!seenScenes.has(sk)){seenScenes.add(sk);playScene('ГЛАВА '+(n+1)+' · '+room.name,scenes[sk]);}
  };
  function nearestDoor(){let best=null,dist=1e9;for(const d of doors){const z=Math.hypot(kid.x-d.x,kid.y-d.y);if(z<dist){dist=z;best=d;}}return dist<50?best:null;}
  function catchPlayer(reason){
@@ -257,7 +282,11 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
    let it=null,dist=1e9;for(const o of available){const z=Math.hypot(kid.x-o.x,kid.y-o.y);if(z<dist){dist=z;it=o;}}
    if(it&&dist<48){
      it.taken=true;taken.add(it.id);
-     if(it.type==='note'||it.type==='album'){memories++;notes=memories; $('items').textContent='ВОСПОМИНАНИЯ '+memories+'/10';}
+     if(it.type==='note'||it.type==='album'){
+       memories++;notes=memories;$('items').textContent='ВОСПОМИНАНИЯ '+memories+'/10';
+       const milestone=milestoneScenes[memories];
+       if(milestone&&!shownMilestones.has(memories)){shownMilestones.add(memories);playScene(milestone[0],scenes[milestone[1]]);}
+     }
      baseToast(it.text,3000);return;
    }
    const d=nearestDoor();
