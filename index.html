@@ -101,7 +101,7 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
  const oldInteract=window.interact;
  window.interact=function(){
    if(roomId===2 && Math.hypot(kid.x-612,kid.y-200)<58 && notes<8){toastMsg('Балкон пока закрыт. Собери 8 воспоминаний и загляни в спальню.',2200);return;}
-   if(roomId===4 && notes<10 && Math.hypot(kid.x-320,kid.y-375)<58){toastMsg('Сначала собери все 10 семейных воспоминаний. Последнее — здесь, на балконе.',2200);return;}
+   if(roomId===4 && notes<10 && Math.hypot(kid.x-25,kid.y-200)<58){toastMsg('Сначала собери все 10 семейных воспоминаний. Последнее — здесь, на балконе.',2200);return;}
    oldInteract();
  };
  // Keep the original movement and collision system, but let Granny travel through the house.
