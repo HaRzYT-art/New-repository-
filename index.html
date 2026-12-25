@@ -92,7 +92,7 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
     [490,300,'Детский рисунок: бабушка и внук за одним столом'],
     [440,220,'Старая пуговица: бабушка берегла её с юности'],
     [120,320,'Кассета: семейная запись о первом школьном дне'],
-    [420,200,'Открытка: «Главное — быть рядом»'],
+    null,
     [220,100,'Фотография: вся семья на даче']
    ][n];
    if(bonus&&!items.some(o=>o.id==='memory-'+n))items.push({type:'note',x:bonus[0],y:bonus[1],text:bonus[2],id:'memory-'+n,taken:false,carried:false});
@@ -106,6 +106,8 @@ function loop(t){if(state!=='play')return;let dt=Math.min(.04,(t-last)/1000);las
  };
  // Keep the original movement and collision system, but let Granny travel through the house.
  const oldUpdate=window.update;
+ const oldSees=window.sees;
+ window.sees=function(){if(hidden)return false;const dx=kid.x-granny.x,dy=kid.y-granny.y,d=Math.hypot(dx,dy);if(d>195*modes[mode].vision)return false;return dx*granny.dir>-d*.2;};
  function route(from,to){
    const q=[[from,[]]],seen=new Set([from]);
    while(q.length){const [r,path]=q.shift();if(r===to)return path;
